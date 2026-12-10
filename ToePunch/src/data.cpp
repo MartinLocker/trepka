@@ -99,7 +99,7 @@ void Store::init() {
   Serial.printf("PIN Station: %d\n\r", config.pin);
   Serial.printf("Type: %c\n\r", station.type);
   Serial.printf("ID Station: %d\n\r", station.id);
-  Serial.printf("Time zone: %d\n\r", config.timeZone);
+  Serial.printf("Time zone: %+03d%02d\r\n", config.timeZoneHrs, config.timeZoneMin);
 
   Serial.println("===============================");
   Serial.printf("SSID: %s\n\r", wifi.ssid);
@@ -171,9 +171,34 @@ void Store::writeConfig(TConfig* s) {
   writeEEPROM(EEPROM_CONF, (uint8_t*)s, sizeof(TConfig));
 }
 
-void Store::writeTimeZone(int8_t t) {
-  config.timeZone = t;
-  writeEEPROM(EEPROM_CONF + offsetof(TConfig, timeZone), (uint8_t*)&t, 1);
+void Store::writeTimeZone(int8_t h, uint8_t m) {
+  config.timeZoneHrs = h;
+  config.timeZoneMin = m;
+  Serial.printf("Time zone: %+03d%02d\r\n", h, m);
+  writeEEPROM(EEPROM_CONF + offsetof(TConfig, timeZoneHrs), (uint8_t*)&config.timeZoneHrs, 2);
+  // writeEEPROM(EEPROM_CONF + offsetof(TConfig, timeZoneHrs), (uint8_t*)&config.timeZoneHrs, 1);
+  // writeEEPROM(EEPROM_CONF + offsetof(TConfig, timeZoneMin), (uint8_t*)&config.timeZoneMin, 1);
+}
+
+void Store::writeTimeZone(int offset) {
+  int sign;
+
+  sign = offset < 0 ? -1 : 1;
+  offset = abs(offset);
+  Store::writeTimeZone(sign * (offset / 3600), (offset % 3600) / 60);
+}
+
+int Store::getTimeZoneOffset() {
+  // Serial.printf("Getting time zone offset from %+03d%02d\r\n", config.timeZoneHrs, config.timeZoneMin);
+  int offset = config.timeZoneHrs * 3600;
+  // Serial.printf("offset %d\r\n", offset);
+  switch(config.timeZoneMin) {
+  case 15: case 30: case 45:
+    offset += config.timeZoneMin * (offset < 0 ? -60 : 60);
+    break;
+  }
+  // Serial.printf("offset %d\r\n", offset);
+  return offset;
 }
 
 void Store::writePin(uint16_t pin) {

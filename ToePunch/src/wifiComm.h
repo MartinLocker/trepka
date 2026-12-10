@@ -60,7 +60,7 @@ class WifiComm {
     void start(uint8_t all = 0);  // zahaji prenos 
     bool process();
     bool connect();
-    bool ntp(uint32_t ip, char* url);
+    bool ntp(uint32_t ip, char* url, bool updateZone);
     int  checkForUpdates(char* server);
     bool connectToWifi();
     bool getIPfromDNS(uint32_t* ip, const char* host);
@@ -108,6 +108,7 @@ class WifiComm {
     static char* requestAnt(char* req);
     static char* requestPreoresultat(char* req);
 
+    bool updateTimeZone();
     uint32_t getNtpTime(NTPClient timeClient);
 };
 

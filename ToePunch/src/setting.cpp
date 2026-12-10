@@ -35,12 +35,15 @@ void Setting::processOTA() {
 }
 
 void Setting::processTime() {
+  bool setTimeZone;
+  setTimeZone = time.timeZoneMin >= 0 && time.timeZoneMin != 59; // hack nez v toolu bude DONT SET ZONE
   if (subtype == SUBTYPE_TIME) {
-    Store::writeTimeZone(time.timeZone);
+    if(setTimeZone)
+      Store::writeTimeZone(time.timeZoneHrs, time.timeZoneMin);
     if (time.ip != 0 || time.url[0] != 0) {
       info.show("NTP", "start", 100);
       info.beep(500);
-      if (comm.ntp(time.ip, time.url)) {
+      if (comm.ntp(time.ip, time.url, !setTimeZone)) {
          info.show("NTP time:", rtc.getTime(), 100);
 //         comm.start(254);  // odeslani info pro ladeni nastaveni hodin
       } else {
@@ -87,6 +90,7 @@ bool Setting::waiting() {
 
 void Setting::start() {
   bool readReady = 0;
+  const char *op;
   if (rfid.isConfigEvent())   readReady = rfid.readConfig(&event, CONFIG_EVENT, sizeof(TEvent));
   if (rfid.isConfigStation()
     || rfid.isChangeSn())     readReady = rfid.readConfig(&station, CONFIG_STATION, sizeof(TStation));
@@ -107,8 +111,26 @@ void Setting::start() {
     if (rfid.getPin() != 0) {
       confirm();  
     } else {
-      info.show("Waiting for", "PIN confirm", SETTING_TIMEOUT);
-      Serial.println("Waiting for PIN confirm.");
+      switch(subtype)
+      {
+      case SUBTYPE_UPLOAD:  op = "UPLOAD"; break;
+      case SUBTYPE_UPGRADE: op = "UPGRADE"; break;
+      // case SUBTYPE_ACKPIN:  op = "ACKPIN"; break;
+      case SUBTYPE_TIME:    op = "TIME"; break;
+      case SUBTYPE_EVENT:   op = "RACE"; break;
+      case SUBTYPE_STATION: op = "STATION"; break;
+      case SUBTYPE_SN:      op = "SN"; break;
+      case SUBTYPE_WIFI:    op = "WIFI"; break;
+      case SUBTYPE_SERVER:  op = "SERVER"; break;
+      case SUBTYPE_AUTH:    op = "AUTH"; break;
+      case SUBTYPE_STATUS:  op = "HEALTH"; break;
+      case SUBTYPE_SETPIN:  op = "SETPIN"; break;
+      case SUBTYPE_CLEAR:   op = "CLEAR"; break;
+      default:              op = "UNKNOWN"; break;
+      }
+      info.show(op, "Use AckPIN", SETTING_TIMEOUT);
+      // info.show("Waiting for", "PIN confirm", SETTING_TIMEOUT);
+      Serial.printf("Waiting for PIN to confirm %s.\r\n", op);
     }
   }
 }

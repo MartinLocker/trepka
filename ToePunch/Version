@@ -1,3 +1,7 @@
+2.2.0  - 261212 YQ
+Trepka respektuje v casove zone i minuty - zmena EEPROM!
+Pokud jsou na TIME/NTP cipu zaporny minuty, zona se nastavuje pomoci geolokace
+
 2.1.4  - 261021 YQ
 HEALTH kontroluje a reportuje chybove odpovedi HTTP/1.1 a TOE:
 Neinicializovane HOST a URL se nepisou do HEALTH

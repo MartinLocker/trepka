@@ -62,6 +62,7 @@ struct InfoNTP {
 	uint32_t reset;
 };
 InfoNTP infoNTP;
+int timeZoneOffset;
 
 WifiComm::WifiComm() {
 
@@ -419,7 +420,8 @@ char* WifiComm::requestAnt(char* req) {
 
 	uint32_t time = rtc.getTime();
 	char s[] = "hh:mm:ss";
-	sprintf(fileName, "#;%d;%s;%s +%02d00;\r\n", countSum / MAX_RECORDS, VERSION, rtc.printTime(s, time), Store::config.timeZone);		
+	sprintf(fileName, "#;%d;%s;%s %+03d%02d;\r\n",
+		countSum / MAX_RECORDS, VERSION, rtc.printTime(s, time), Store::config.timeZoneHrs, Store::config.timeZoneMin);		
 	strcpy(&req[pos], fileName);
 	count = Store::antData(&req[pos+strlen(fileName)], addrRecordStart, addrRecordEnd, allRecords); // pridani obsahu souboru, vraci pocet zaznamu
   addrRecordConfirm = addrRecordStart % EEPROM_TOP;
@@ -544,9 +546,9 @@ void WifiComm::sendStatus(AsyncClient* client) {
 			addValue(&request[idx], "&idRace=%d", Store::event.id);
 			addValue(&request[idx], "&time=%d", rtc.getTime());
 			addValue(&request[idx], "&zone=");
-			addValue(&request[idx], Store::config.timeZone > 0 ? "%2B" : "%2D");
-			addValue(&request[idx], "%02d", (int8_t)abs(Store::config.timeZone));
-			addValue(&request[idx], "%02d", (int8_t)0);
+			addValue(&request[idx], Store::config.timeZoneHrs >= 0 ? "%2B" : "%2D");
+			addValue(&request[idx], "%02d", (int8_t)abs(Store::config.timeZoneHrs));
+			addValue(&request[idx], "%02d", (int8_t)Store::config.timeZoneMin);
 			addValue(&request[idx], "&records=%d", (Store::addrActual - Store::addrBase) % EEPROM_TOP);
 			addValue(&request[idx], "&counter=%d", (uint32_t)Store::eepromCounter);
 			addValue(&request[idx], "&ssid=%s", Store::wifi.ssid);
@@ -705,6 +707,36 @@ void WifiComm::onError(void* arg, AsyncClient* client, int error) {
 	info.showAsync("Server", "error", ASYNC_TIMEOUT);
 }
 
+bool WifiComm::updateTimeZone() {
+  bool result = false;
+
+	if (!connectToWifi()) return false;
+
+  String url = (String)"http://ip-api.com/csv/?fields=status,offset";
+  Serial.println("Trying geolocation.");
+  info.show("Trying", "geolocation");
+
+	WiFiClient client;  /// FOR ESP32 HTTP FOTA UPDATE ///
+  HTTPClient httpClient;
+  httpClient.begin(client, url);
+  int httpCode = httpClient.GET();
+
+  if (httpCode == 200) {
+    String response = httpClient.getString();
+    Serial.print("Geolocation answer:");
+    Serial.println(response);
+		if(response.startsWith("success,")) {
+			Store::writeTimeZone(response.substring(8).toInt());
+      Serial.printf("Setting time zone offset %+023%02d\r\n", Store::config.timeZoneHrs, Store::config.timeZoneMin);
+		  result = true;
+		}
+  }
+	else
+		Serial.printf("Geolocation response code: %d\r\n", httpCode);
+  httpClient.end();
+  return result;
+}
+
 uint32_t WifiComm::getNtpTime(NTPClient timeClient) {
   int count = 5; // pokusu o ziskani casu z NTP serveru
 	uint32_t t = 0;
@@ -715,7 +747,7 @@ uint32_t WifiComm::getNtpTime(NTPClient timeClient) {
 	return t;
 }
 
-bool WifiComm::ntp(uint32_t ip, char* url) {
+bool WifiComm::ntp(uint32_t ip, char* url, bool updateZone) {
 	if (ip == 0) {
 		if (!getIPfromDNS(&ip, url)) return 0;
 	} else {
@@ -731,6 +763,9 @@ bool WifiComm::ntp(uint32_t ip, char* url) {
 	info.show("Connecting", info.ipToString(tmp, ip));
   timeClient.begin();
 
+	if(updateZone)
+	  updateTimeZone();
+
 	uint32_t t1 = getNtpTime(timeClient);
 
 	if (t1 > 0) {
@@ -738,10 +773,10 @@ bool WifiComm::ntp(uint32_t ip, char* url) {
 		uint32_t t = getNtpTime(timeClient);
 		if (t > 0 && (t-t1)>1 && (t-t1)<3) { // cas ok
 			infoNTP.finished = rtc.getTime(); // ladeni F
-			infoNTP.applied = t - (SECONDS_FROM_1970_TO_2000 + SECONDS_FROM_2000_TO_2020 - Store::config.timeZone*3600); // ladeni F
+			infoNTP.applied = t - (SECONDS_FROM_1970_TO_2000 + SECONDS_FROM_2000_TO_2020 - Store::getTimeZoneOffset()); // ladeni F
 			rtc.adjustTime(t, 1); 
 			infoNTP.reset = rtc.getTime(); // ladeni F
-			Serial.print(" RTC adjusted to: ");
+			Serial.print("RTC adjusted to: ");
 			char s[] = "DD.MM.YYYY hh:mm:ss";
 			Serial.println(rtc.printTime(s, t, 1));
 			result = 1;
@@ -890,8 +925,7 @@ bool WifiComm::getIPfromDNS(uint32_t* ip, const char* host) {
 		char s[16];
 		*ip = result;
 		info.show("IP address", tmp, info.ipToString(s, (uint8_t*)ip));
-		Serial.print("Ip address: ");
-		Serial.println(s);
+		Serial.printf("Hostname %s, IP address: %s\r\n", tmp, s);
   } else {
 		Serial.print("DNS error for ");
 		Serial.println(tmp);

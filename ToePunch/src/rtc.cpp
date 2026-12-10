@@ -28,7 +28,7 @@ uint32_t RTC::getTime() {
   time(&t);
   return (t + Store::config.timeZone*3600 - SECONDS_FROM_1970_TO_2000 - SECONDS_FROM_2000_TO_2020);
 */
-  return (getRTCTime() + Store::config.timeZone*3600 - SECONDS_FROM_1970_TO_2000 - SECONDS_FROM_2000_TO_2020);  
+  return (getRTCTime() + Store::getTimeZoneOffset() - SECONDS_FROM_1970_TO_2000 - SECONDS_FROM_2000_TO_2020);  
 }
 
 // Vraci cas v sekundach z externiho RTC bez casoveho pasma vuci od 1.1.1970 00:00:00 UTC
@@ -37,13 +37,13 @@ uint32_t RTC::getRTCTime() {
 }
 
 void RTC::adjustTime(uint32_t t, bool unix) {
-  t =  t + (unix ? 0 : SECONDS_FROM_1970_TO_2000 + SECONDS_FROM_2000_TO_2020 - Store::config.timeZone*3600);
+  t =  t + (unix ? 0 : SECONDS_FROM_1970_TO_2000 + SECONDS_FROM_2000_TO_2020 - Store::getTimeZoneOffset());
   struct timeval tset = {.tv_sec = (time_t)t};
   settimeofday(&tset, NULL);  
   adjust(DateTime(t));
 }
 
 char* RTC::printTime(char* s, uint32_t time, bool unix) {
-  DateTime(time + (unix ? Store::config.timeZone*3600 : SECONDS_FROM_1970_TO_2000 + SECONDS_FROM_2000_TO_2020)).toString(s);
+  DateTime(time + (unix ? Store::getTimeZoneOffset() : SECONDS_FROM_1970_TO_2000 + SECONDS_FROM_2000_TO_2020)).toString(s);
   return s;
 }

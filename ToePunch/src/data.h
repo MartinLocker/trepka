@@ -92,8 +92,8 @@ struct __attribute__((__packed__)) TConfig { // 12B
   uint32_t sn;  
   uint32_t battery;
   uint16_t pin;
-  int8_t   timeZone;
-  uint8_t  blank;
+  int8_t   timeZoneHrs;
+  uint8_t  timeZoneMin;
 };
 
 struct __attribute__((__packed__)) TStation { // 4B
@@ -155,7 +155,8 @@ struct __attribute__((__packed__)) TBlock { // 8B
 };
 
 struct __attribute__((__packed__)) TTime { // 64B
-  int16_t  timeZone;      // posun vuci UTC
+  int8_t   timeZoneHrs;
+  int8_t   timeZoneMin;
   uint8_t  blank[2];
   uint32_t time;
   union {
@@ -193,7 +194,9 @@ class Store {
     static void   init(); 
     static bool   readConfig();
     static void   writeConfig(TConfig* s);
-    static void   writeTimeZone(int8_t t);
+    static void   writeTimeZone(int8_t h, uint8_t m);
+    static void   writeTimeZone(int offset);
+    static int    getTimeZoneOffset();
     static void   writePin(uint16_t pin);
     static void   writeStation(TStation* s);
     static void   writeSn(uint16_t sn);
