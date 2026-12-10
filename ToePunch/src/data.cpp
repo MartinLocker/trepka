@@ -176,8 +176,6 @@ void Store::writeTimeZone(int8_t h, uint8_t m) {
   config.timeZoneMin = m;
   Serial.printf("Time zone: %+03d%02d\r\n", h, m);
   writeEEPROM(EEPROM_CONF + offsetof(TConfig, timeZoneHrs), (uint8_t*)&config.timeZoneHrs, 2);
-  // writeEEPROM(EEPROM_CONF + offsetof(TConfig, timeZoneHrs), (uint8_t*)&config.timeZoneHrs, 1);
-  // writeEEPROM(EEPROM_CONF + offsetof(TConfig, timeZoneMin), (uint8_t*)&config.timeZoneMin, 1);
 }
 
 void Store::writeTimeZone(int offset) {
@@ -189,15 +187,12 @@ void Store::writeTimeZone(int offset) {
 }
 
 int Store::getTimeZoneOffset() {
-  // Serial.printf("Getting time zone offset from %+03d%02d\r\n", config.timeZoneHrs, config.timeZoneMin);
   int offset = config.timeZoneHrs * 3600;
-  // Serial.printf("offset %d\r\n", offset);
   switch(config.timeZoneMin) {
   case 15: case 30: case 45:
     offset += config.timeZoneMin * (offset < 0 ? -60 : 60);
     break;
   }
-  // Serial.printf("offset %d\r\n", offset);
   return offset;
 }
 

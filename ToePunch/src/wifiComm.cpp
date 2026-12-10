@@ -727,7 +727,7 @@ bool WifiComm::updateTimeZone() {
     Serial.println(response);
 		if(response.startsWith("success,")) {
 			Store::writeTimeZone(response.substring(8).toInt());
-      Serial.printf("Setting time zone offset %+023%02d\r\n", Store::config.timeZoneHrs, Store::config.timeZoneMin);
+      Serial.printf("Setting time zone offset %+03d%02d\r\n", Store::config.timeZoneHrs, Store::config.timeZoneMin);
 		  result = true;
 		}
   }
