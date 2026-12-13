@@ -196,6 +196,7 @@ class Store {
     static void   writeConfig(TConfig* s);
     static void   writeTimeZone(int8_t h, uint8_t m);
     static void   writeTimeZone(int offset);
+    static char * getTimeZone();
     static int    getTimeZoneOffset();
     static void   writePin(uint16_t pin);
     static void   writeStation(TStation* s);

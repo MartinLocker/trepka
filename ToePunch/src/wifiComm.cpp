@@ -420,8 +420,8 @@ char* WifiComm::requestAnt(char* req) {
 
 	uint32_t time = rtc.getTime();
 	char s[] = "hh:mm:ss";
-	sprintf(fileName, "#;%d;%s;%s %+03d%02d;\r\n",
-		countSum / MAX_RECORDS, VERSION, rtc.printTime(s, time), Store::config.timeZoneHrs, Store::config.timeZoneMin);		
+	sprintf(fileName, "#;%d;%s;%s %s;\r\n",
+		countSum / MAX_RECORDS, VERSION, rtc.printTime(s, time), Store::getTimeZone());		
 	strcpy(&req[pos], fileName);
 	count = Store::antData(&req[pos+strlen(fileName)], addrRecordStart, addrRecordEnd, allRecords); // pridani obsahu souboru, vraci pocet zaznamu
   addrRecordConfirm = addrRecordStart % EEPROM_TOP;
@@ -545,10 +545,7 @@ void WifiComm::sendStatus(AsyncClient* client) {
 			addValue(&request[idx], "&idEvent=%d", Store::event.id);
 			addValue(&request[idx], "&idRace=%d", Store::event.id);
 			addValue(&request[idx], "&time=%d", rtc.getTime());
-			addValue(&request[idx], "&zone=");
-			addValue(&request[idx], Store::config.timeZoneHrs >= 0 ? "%2B" : "%2D");
-			addValue(&request[idx], "%02d", (int8_t)abs(Store::config.timeZoneHrs));
-			addValue(&request[idx], "%02d", (int8_t)Store::config.timeZoneMin);
+			addValue(&request[idx], "&zone=%s", Store::getTimeZone());
 			addValue(&request[idx], "&records=%d", (Store::addrActual - Store::addrBase) % EEPROM_TOP);
 			addValue(&request[idx], "&counter=%d", (uint32_t)Store::eepromCounter);
 			addValue(&request[idx], "&ssid=%s", Store::wifi.ssid);
@@ -727,7 +724,7 @@ bool WifiComm::updateTimeZone() {
     Serial.println(response);
 		if(response.startsWith("success,")) {
 			Store::writeTimeZone(response.substring(8).toInt());
-      Serial.printf("Setting time zone offset %+03d%02d\r\n", Store::config.timeZoneHrs, Store::config.timeZoneMin);
+      Serial.printf("Setting time zone offset %s\r\n", Store::getTimeZone());
 		  result = true;
 		}
   }
